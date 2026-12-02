@@ -16,7 +16,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * {@code turno}.
  *
  * @author Aldair
- * @version 0.3
+ * @version 0.4
  */
 public class SalaEspera {
 
@@ -211,11 +211,24 @@ public class SalaEspera {
     }
 
     /**
-     * Cierra la barbería: no entran más clientes y el barbero termina cuando
-     * atiende a los que quedan.
+     * Cierra la barbería. Lo llama el Main cuando ya no van a llegar más
+     * clientes.
+     * <p>
+     * Con el candado cogido marca la sala como cerrada y avisa con
+     * {@code hayClientes.signal()} por si el barbero está dormido. Al
+     * despertar, {@link #siguienteCliente(Cliente)} ve que no queda nadie y
+     * que está cerrada, y devuelve {@code null} para que el barbero termine.
+     * Si todavía quedan clientes en la cola, el barbero los atiende antes de
+     * terminar.
      */
     public void cerrar() {
-        // TODO Aldair (tarjeta: Sala: cerrar() y contadores)
+        lock.lock();
+        try {
+            cerrada = true;
+            hayClientes.signal();
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -247,8 +260,12 @@ public class SalaEspera {
      * @return clientes atendidos
      */
     public int getAtendidos() {
-        // TODO Aldair (tarjeta: Sala: cerrar() y contadores)
-        return 0;
+        lock.lock();
+        try {
+            return atendidos;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -257,8 +274,12 @@ public class SalaEspera {
      * @return clientes marchados por sala llena
      */
     public int getMarchadosLleno() {
-        // TODO Aldair (tarjeta: Sala: cerrar() y contadores)
-        return 0;
+        lock.lock();
+        try {
+            return marchadosLleno;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -267,7 +288,11 @@ public class SalaEspera {
      * @return clientes desertores
      */
     public int getDesertores() {
-        // TODO Aldair (tarjeta: Sala: cerrar() y contadores)
-        return 0;
+        lock.lock();
+        try {
+            return desertores;
+        } finally {
+            lock.unlock();
+        }
     }
 }
