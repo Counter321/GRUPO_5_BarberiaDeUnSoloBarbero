@@ -16,7 +16,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * {@code turno}.
  *
  * @author Aldair
- * @version 0.3
+ * @version 0.5
  */
 public class SalaEspera {
 
@@ -76,18 +76,25 @@ public class SalaEspera {
      * <p>
      * En un solo paso, con el candado cogido, decide si el cliente despierta
      * al barbero, se sienta (al final o en cabecera si es VIP) o se marcha
-     * porque no hay silla libre. Al hacerlo todo con el candado cogido, dos
-     * clientes no pueden ocupar a la vez la última silla (se evita la race
-     * condition de «comprobar y después actuar»).
+     * porque no hay silla libre o la barbería está cerrada. Al hacerlo todo
+     * con el candado cogido, dos clientes no pueden ocupar a la vez la última
+     * silla (se evita la race condition de comprobar y después actuar), y los
+     * mensajes salen en el mismo orden en que pasan las cosas.
      *
      * @param c cliente que llega
      * @return {@link Resultado#AL_BARBERO}, {@link Resultado#SENTADO} o
-     *         {@link Resultado#LLENO}
+     *         {@link Resultado#LLENO} (también si la barbería está cerrada)
      */
     public Resultado entrar(Cliente c) {
         lock.lock();
         try {
             String nombre = "Cliente #" + c.getIdCliente() + " (" + c.getTipo() + ")";
+
+            // 0. La barbería ya ha cerrado: no entra nadie más
+            if (cerrada) {
+                Registro.log("CERRADA", nombre + " encuentra la barbería cerrada y se marcha.");
+                return Resultado.LLENO;
+            }
 
             // 1. El barbero duerme: el cliente lo despierta y pasa directo a la silla de trabajo
             if (barberoDormido) {
@@ -101,6 +108,7 @@ public class SalaEspera {
             // 2. No queda silla libre: se marcha
             if (cola.size() >= capacidad) {
                 marchadosLleno++;
+                Registro.log("LLENO", nombre + " encuentra la sala llena y se marcha.");
                 return Resultado.LLENO;
             }
 
@@ -174,6 +182,7 @@ public class SalaEspera {
             // No hay nadie: el barbero duerme (while por los despertares espurios)
             while (siguiente == null) {
                 if (cerrada) {
+                    barberoDormido = false;
                     return null;
                 }
                 barberoDormido = true;
@@ -211,11 +220,24 @@ public class SalaEspera {
     }
 
     /**
-     * Cierra la barbería: no entran más clientes y el barbero termina cuando
-     * atiende a los que quedan.
+     * Cierra la barbería. Lo llama el Main cuando ya no van a llegar más
+     * clientes.
+     * <p>
+     * Con el candado cogido marca la sala como cerrada y avisa con
+     * {@code hayClientes.signal()} por si el barbero está dormido. Al
+     * despertar, {@link #siguienteCliente(Cliente)} ve que no queda nadie y
+     * que está cerrada, y devuelve {@code null} para que el barbero termine.
+     * Si todavía quedan clientes en la cola, el barbero los atiende antes de
+     * terminar.
      */
     public void cerrar() {
-        // TODO Aldair (tarjeta: Sala: cerrar() y contadores)
+        lock.lock();
+        try {
+            cerrada = true;
+            hayClientes.signal();
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -247,8 +269,12 @@ public class SalaEspera {
      * @return clientes atendidos
      */
     public int getAtendidos() {
-        // TODO Aldair (tarjeta: Sala: cerrar() y contadores)
-        return 0;
+        lock.lock();
+        try {
+            return atendidos;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -257,8 +283,12 @@ public class SalaEspera {
      * @return clientes marchados por sala llena
      */
     public int getMarchadosLleno() {
-        // TODO Aldair (tarjeta: Sala: cerrar() y contadores)
-        return 0;
+        lock.lock();
+        try {
+            return marchadosLleno;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -267,7 +297,11 @@ public class SalaEspera {
      * @return clientes desertores
      */
     public int getDesertores() {
-        // TODO Aldair (tarjeta: Sala: cerrar() y contadores)
-        return 0;
+        lock.lock();
+        try {
+            return desertores;
+        } finally {
+            lock.unlock();
+        }
     }
 }

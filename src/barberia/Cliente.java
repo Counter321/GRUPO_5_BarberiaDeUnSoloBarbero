@@ -10,7 +10,7 @@ import java.util.concurrent.locks.Condition;
  * espera y si son VIP.
  *
  * @author Fernando
- * @version 0.1
+ * @version 0.2
  */
 public abstract class Cliente extends Thread {
 
@@ -74,16 +74,13 @@ public abstract class Cliente extends Thread {
     public void run() {
         Resultado resultado = sala.entrar(this);
 
-        if (resultado == Resultado.LLENO) {
-            Registro.log("LLENO", "Cliente #" + getIdCliente() + " (" + getTipo()
-                    + ") encuentra la sala llena y se marcha.");
-        } else if (resultado == Resultado.SENTADO) {
+        if (resultado == Resultado.SENTADO) {
             try {
                 sala.esperarTurno(this);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         }
-        // AL_BARBERO: la sala ya ha impreso que despierta al barbero; no hace nada más.
+        // AL_BARBERO o LLENO: la sala ya ha impreso el mensaje; no hace nada más.
     }
 }
