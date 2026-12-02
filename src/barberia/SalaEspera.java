@@ -2,6 +2,7 @@ package barberia;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -16,7 +17,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * {@code turno}.
  *
  * @author Aldair
- * @version 0.5
+ * @version 0.6
  */
 public class SalaEspera {
 
@@ -133,9 +134,21 @@ public class SalaEspera {
     /**
      * Bloquea al cliente hasta que el barbero lo llame.
      * <p>
-     * Si el cliente tiene tiempo máximo de espera (el impaciente) y se agota
-     * antes de que lo llamen, lo saca de la cola y se marcha. La espera es
-     * bloqueante, sin espera activa.
+     * Todo se hace con el candado cogido. El cliente espera en su propia
+     * condición {@code turno}, que el barbero señala en
+     * {@link #siguienteCliente(Cliente)}. La espera es bloqueante (sin espera
+     * activa) y va en un bucle {@code while} por los despertares espurios.
+     * <ul>
+     * <li>Sin límite ({@code getMaxEsperaMs() == 0}, normal y VIP): espera con
+     * {@code await()} hasta que lo atiendan.</li>
+     * <li>Con límite (impaciente): espera con {@code awaitNanos()} el tiempo que
+     * le queda. Si se agota y no lo han llamado, se saca de la cola, se suma un
+     * desertor y se marcha.</li>
+     * </ul>
+     * Como marcharse y ser llamado se deciden con el mismo candado, un cliente
+     * nunca puede estar atendido y marchado a la vez: si el barbero lo llama
+     * justo cuando se le acaba el tiempo, {@code atendido} ya es {@code true} y
+     * se queda.
      *
      * @param c cliente que espera
      * @return {@code true} si lo atienden; {@code false} si se marcha por
@@ -143,8 +156,39 @@ public class SalaEspera {
      * @throws InterruptedException si el hilo es interrumpido mientras espera
      */
     public boolean esperarTurno(Cliente c) throws InterruptedException {
-        // TODO Aldair (tarjeta: Sala: esperarTurno())
-        return false;
+        lock.lock();
+        try {
+            long maxEsperaMs = c.getMaxEsperaMs();
+
+            // Normal y VIP: esperan lo que haga falta
+            if (maxEsperaMs <= 0) {
+                while (!c.atendido) {
+                    c.turno.await();
+                }
+                return true;
+            }
+
+            // Impaciente: espera como mucho maxEsperaMs
+            long restanteNanos = TimeUnit.MILLISECONDS.toNanos(maxEsperaMs);
+            while (!c.atendido && restanteNanos > 0) {
+                restanteNanos = c.turno.awaitNanos(restanteNanos);
+            }
+
+            // Se comprueba con el candado cogido: si el barbero lo ha llamado, se queda
+            if (c.atendido) {
+                return true;
+            }
+
+            // Se le ha acabado el tiempo sin que lo llamen: deja la silla libre y se va
+            cola.remove(c);
+            desertores++;
+            Registro.log("DESERCION", "Cliente #" + c.getIdCliente() + " (" + c.getTipo()
+                    + ") se cansa de esperar tras " + maxEsperaMs + " ms y abandona la barbería."
+                    + " (Ocupación: " + cola.size() + "/" + capacidad + ")");
+            return false;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
