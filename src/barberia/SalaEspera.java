@@ -16,7 +16,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * {@code turno}.
  *
  * @author Aldair
- * @version 0.2
+ * @version 0.3
  */
 public class SalaEspera {
 
@@ -143,8 +143,11 @@ public class SalaEspera {
      * Imprime el corte del cliente anterior y devuelve el siguiente cliente
      * de la cola.
      * <p>
-     * Si no hay nadie, el barbero se duerme hasta que llegue un cliente.
-     * Lo usa el barbero.
+     * Todo se hace con el candado cogido. Si no hay nadie, el barbero se
+     * duerme en la condición {@code hayClientes} hasta que llegue un cliente.
+     * {@code await()} suelta el candado y duerme en un solo paso, así que no
+     * puede haber despertar perdido, y como el barbero queda bloqueado no hay
+     * espera activa. Lo usa el barbero.
      *
      * @param anterior cliente al que acaba de atender, o {@code null} la
      *                 primera vez
@@ -153,8 +156,58 @@ public class SalaEspera {
      * @throws InterruptedException si el barbero es interrumpido mientras duerme
      */
     public Cliente siguienteCliente(Cliente anterior) throws InterruptedException {
-        // TODO Aldair (tarjeta: Sala: siguienteCliente())
-        return null;
+        lock.lock();
+        try {
+            Cliente siguiente = sacarSiguiente();
+
+            // Fin del corte anterior (y a quién llama, si hay alguien esperando)
+            if (anterior != null) {
+                String fin = "Barbero finaliza con Cliente #" + anterior.getIdCliente();
+                if (siguiente != null) {
+                    Registro.log("CORTE", fin + " y llama a Cliente #" + siguiente.getIdCliente()
+                            + " (" + siguiente.getTipo() + ").");
+                } else {
+                    Registro.log("CORTE", fin + ".");
+                }
+            }
+
+            // No hay nadie: el barbero duerme (while por los despertares espurios)
+            while (siguiente == null) {
+                if (cerrada) {
+                    return null;
+                }
+                barberoDormido = true;
+                Registro.log("BARBERO", "No hay clientes. El barbero pasa a estado DORMIDO.");
+                hayClientes.await();
+                siguiente = sacarSiguiente();
+            }
+
+            // Avisar al cliente elegido de que es su turno
+            siguiente.atendido = true;
+            atendidos++;
+            if (siguiente.turno != null) {
+                siguiente.turno.signal();
+            }
+            return siguiente;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Saca al siguiente cliente que debe atender el barbero: primero el que
+     * le ha despertado ({@code clienteDirecto}) y, si no hay, el primero de
+     * la cola. Solo se llama con el candado cogido.
+     *
+     * @return el siguiente cliente, o {@code null} si no hay nadie
+     */
+    private Cliente sacarSiguiente() {
+        if (clienteDirecto != null) {
+            Cliente c = clienteDirecto;
+            clienteDirecto = null;
+            return c;
+        }
+        return cola.pollFirst();
     }
 
     /**
