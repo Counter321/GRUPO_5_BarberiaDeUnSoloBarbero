@@ -182,8 +182,8 @@ public class SalaEspera {
             // Se le ha acabado el tiempo sin que lo llamen: deja la silla libre y se va
             cola.remove(c);
             desertores++;
-            Registro.log("DESERCION", "Cliente #" + c.getIdCliente() + " (" + c.getTipo()
-                    + ") se cansa de esperar tras " + maxEsperaMs + " ms y abandona la barbería."
+                     Registro.log("DESERCIÓN", "Cliente #" + c.getIdCliente() + " ha superado los "
+                    + (maxEsperaMs / 1000) + "s de espera. ¡Se marcha impaciente!"
                     + " (Ocupación: " + cola.size() + "/" + capacidad + ")");
             return false;
         } finally {
