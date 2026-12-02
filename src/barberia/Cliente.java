@@ -74,15 +74,16 @@ public abstract class Cliente extends Thread {
     public void run() {
         Resultado resultado = sala.entrar(this);
 
-        if (resultado == Resultado.SENTADO) {
-            Registro.log(getTipo() + " " + id + " espera su turno");
-            resultado = sala.esperarTurno(this);
+        if (resultado == Resultado.LLENO) {
+            Registro.log("LLENO", "Cliente #" + getIdCliente() + " (" + getTipo()
+                    + ") encuentra la sala llena y se marcha.");
+        } else if (resultado == Resultado.SENTADO) {
+            try {
+                sala.esperarTurno(this);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
-
-        if (resultado == Resultado.AL_BARBERO) {
-            Registro.log(getTipo() + " " + id + " ha llegado al barbero");
-        } else if (resultado == Resultado.LLENO) {
-            Registro.log(getTipo() + " " + id + " se marcha (sin silla o tiempo agotado)");
-        }
+        // AL_BARBERO: la sala ya ha impreso que despierta al barbero; no hace nada más.
     }
 }
