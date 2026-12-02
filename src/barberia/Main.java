@@ -24,8 +24,8 @@ public class Main {
     public static void main(String[] args) throws InterruptedException {
         Registro.iniciar();
 
-        SalaEspera sala = new SalaEspera(5);
-        Barbero barbero = new Barbero(sala, 2000);
+        SalaEspera sala = new SalaEspera(4);
+        Barbero barbero = new Barbero(sala);
         barbero.start();
 
         java.util.ArrayList<Cliente> clientes = new java.util.ArrayList<>();
@@ -50,6 +50,8 @@ public class Main {
 
         sala.cerrar();
         barbero.join();
-        Registro.resumen(sala);
+        Registro.log("RESUMEN", "Atendidos: " + sala.getAtendidos()
+                + " | Marchados por sala llena: " + sala.getMarchadosLleno()
+                + " | Desertores: " + sala.getDesertores());
     }
 }
