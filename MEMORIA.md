@@ -41,18 +41,22 @@ Javadoc, memoria y bitácora: entre los tres.
 
 ## 2. El problema y sus puntos críticos
 
-> **Escribe: Aldair**
+La barbería tiene un barbero, una silla de trabajo y N sillas de espera (en nuestra simulación, 4). Si no hay clientes, el barbero se duerme. Cuando llega un cliente y el barbero duerme, lo despierta y pasa directamente a cortarse el pelo, que dura 2000 ms. Si el barbero está ocupado, el cliente se sienta si hay silla libre y, si no la hay, se marcha. Hay tres tipos de cliente: el normal espera lo que haga falta, el impaciente se marcha si en 3 segundos no le han atendido, y el VIP se coloca el primero de la cola.
 
-<!-- Qué escribir:
-- Descripción del problema: 1 barbero (hilo), 1 silla de trabajo, N sillas de espera; corte de 2000 ms; los tres tipos de cliente.
-- Qué hilos hay: Main, Barbero y un hilo por cliente; todos comparten la SalaEspera.
-- Puntos críticos (race conditions) y QUÉ pasaría sin sincronizar:
-  1. La última silla libre: dos clientes comprueban a la vez que hay sitio y se sientan los dos (5 personas en 4 sillas).
-  2. El despertar del barbero: un cliente llega justo entre "no hay nadie" y "me duermo" y el aviso se pierde (despertar perdido): barbero dormido con gente esperando.
-  3. La deserción en el último momento: al impaciente se le acaba el tiempo justo cuando el barbero lo llama; podría acabar atendido y marchado a la vez.
-  4. El VIP en cabecera: si dos hilos tocan la cola a la vez, se puede corromper el orden.
-- Causa raíz: varios hilos leen y modifican el mismo estado (cola, barberoDormido, contadores) y la operación "comprobar y después actuar" no es atómica.
--->
+En el programa hay un hilo para el barbero, un hilo para cada cliente y el hilo principal (Main), que crea a los demás. Todos comparten un único objeto, la sala de espera (`SalaEspera`), y ahí es donde aparecen los problemas.
+
+### Puntos críticos
+
+| Punto crítico | Qué podría pasar sin sincronizar |
+|---|---|
+| La última silla libre | Dos clientes comprueban a la vez que queda una silla y se sientan los dos: habría 5 personas en 4 sillas. |
+| El despertar del barbero | El barbero ve que no hay nadie y, justo antes de dormirse, llega un cliente y le avisa. El aviso se pierde y el barbero se queda dormido con un cliente esperando (despertar perdido). |
+| La deserción del impaciente | Al impaciente se le acaban los 3 segundos justo cuando el barbero lo llama. Podría acabar atendido y marchado a la vez, y los contadores no cuadrarían. |
+| La cabecera del VIP | Si un VIP se pone delante mientras el barbero saca al siguiente de la cola, el orden de la cola se puede romper. |
+
+### Causa de fondo
+
+Todos estos fallos tienen el mismo origen: varios hilos leen y modifican los mismos datos (la cola, si el barbero duerme y los contadores) al mismo tiempo, y operaciones como "comprobar si hay sitio y después sentarse" no son atómicas. Entre la comprobación y la acción, otro hilo puede cambiar los datos. Por eso hace falta que todas esas operaciones se hagan como un bloque que solo un hilo puede ejecutar a la vez.
 
 ---
 
