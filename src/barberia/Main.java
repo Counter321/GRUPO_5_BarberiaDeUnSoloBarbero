@@ -7,7 +7,7 @@ package barberia;
  * terminen, cierra la barbería y muestra el resumen final.
  *
  * @author Fernando
- * @version 0.1
+ * @version 0.2
  */
 public class Main {
 
@@ -31,7 +31,7 @@ public class Main {
         java.util.ArrayList<Cliente> clientes = new java.util.ArrayList<>();
         for (int id = 1; id <= 15; id++) {
             Cliente cliente;
-            if (id % 7 == 0) {
+            if (id % 4 == 0) {
                 cliente = new ClienteVIP(id, sala);
             } else if (id % 3 == 0) {
                 cliente = new ClienteImpaciente(id, sala);
