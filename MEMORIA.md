@@ -62,20 +62,29 @@ Todos estos fallos tienen el mismo origen: varios hilos leen y modifican los mis
 
 ## 3. Mecanismos de sincronización elegidos
 
-> **Escribe: Aldair**
+Toda la información compartida (la cola de clientes, si el barbero duerme, el cliente que lo ha despertado, si la barbería está cerrada y los contadores) está dentro de un único objeto, `SalaEspera`. Ningún otro hilo toca esos datos directamente: siempre pasan por los métodos de la sala, y todos esos métodos trabajan con el mismo candado cogido. Así la sala funciona como un monitor.
 
-<!-- Qué escribir:
-- SalaEspera es el único objeto compartido (monitor): todo el estado está dentro y solo se toca con el candado cogido.
-- ReentrantLock(true): exclusión mutua; el true lo hace JUSTO (los hilos entran por orden de llegada, sin inanición).
-- Condition hayClientes: donde duerme el barbero. Condition turno (una por cliente): donde espera cada cliente.
-- await() suelta el candado y bloquea en un solo paso (evita el despertar perdido). signal() despierta.
-- Tabla de alternativas descartadas y por qué:
-  | Alternativa | Por qué no |
-  | synchronized + wait/notify | bajo nivel, sin equidad, una sola cola de espera para todos |
-  | Semaphore | sirve para contar sillas, pero no da el orden VIP ni el aviso individual a cada cliente |
-  | LinkedBlockingDeque | válido, pero cuesta hacer atómicos "comprobar sitio + sentarse + imprimir" |
--->
+### Herramientas que usamos
 
+| Herramienta | Para qué la usamos |
+|---|---|
+| `ReentrantLock(true)` | Es el candado de la sala. Solo un hilo puede estar dentro a la vez, así que operaciones como "comprobar si hay silla y sentarse" se hacen de una vez, sin que otro hilo se meta en medio. El `true` lo hace justo: los hilos consiguen el candado por orden de llegada, y ninguno se queda esperando para siempre. |
+| `Condition hayClientes` | Es donde duerme el barbero cuando no hay nadie. Cuando llega un cliente, le hace `signal()` para despertarlo. |
+| `Condition turno` (una por cliente) | Es donde espera cada cliente sentado. Como cada uno tiene la suya, el barbero puede avisar justo al cliente que le toca, sin despertar a todos. |
+| `await()` | Duerme al hilo y suelta el candado en un solo paso. Así ningún cliente puede llegar justo entre "no hay nadie" y "me duermo", y no hay despertares perdidos. Además, el hilo queda bloqueado sin gastar CPU. |
+| `awaitNanos()` | Igual que `await()`, pero con tiempo máximo. Lo usa el cliente impaciente para esperar como mucho 3 segundos. |
+
+Todos los `unlock()` están dentro de un `finally`, para que el candado se suelte siempre, aunque salte una excepción.
+
+### Alternativas que descartamos
+
+| Alternativa | Por qué no la elegimos |
+|---|---|
+| `synchronized` con `wait()` y `notify()` | Es de más bajo nivel, no permite que el bloqueo sea justo y solo tiene una cola de espera para todos los hilos. Con `notify()` no podríamos elegir a qué cliente despertar. |
+| `Semaphore` | Serviría para contar las sillas libres, pero no resuelve el orden de la cola (el VIP delante) ni el aviso a cada cliente cuando le toca su turno. |
+| `LinkedBlockingDeque` | Es una cola ya preparada para hilos, pero nos costaba más hacer de una sola vez "comprobar si hay sitio, sentarse e imprimir el mensaje", y el mensaje podía salir desordenado. |
+
+Elegimos `ReentrantLock` con `Condition` porque nos da exclusión mutua, equidad y la posibilidad de avisar a cada hilo por separado, que es justo lo que necesita este problema.
 ---
 
 ## 4. Estructura de datos de la cola de espera
