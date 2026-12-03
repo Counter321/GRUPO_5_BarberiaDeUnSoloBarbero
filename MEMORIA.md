@@ -85,6 +85,7 @@ Todos los `unlock()` están dentro de un `finally`, para que el candado se suelt
 | `LinkedBlockingDeque` | Es una cola ya preparada para hilos, pero nos costaba más hacer de una sola vez "comprobar si hay sitio, sentarse e imprimir el mensaje", y el mensaje podía salir desordenado. |
 
 Elegimos `ReentrantLock` con `Condition` porque nos da exclusión mutua, equidad y la posibilidad de avisar a cada hilo por separado, que es justo lo que necesita este problema.
+
 ---
 
 ## 4. Estructura de datos de la cola de espera
