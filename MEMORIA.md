@@ -108,14 +108,17 @@ Javadoc, memoria y bitácora: entre los tres.
 
 > **Escribe: Sergio**
 
-<!-- Qué escribir:
-- Bucle del barbero: siguienteCliente() -> cortarPelo() 2000 ms -> repetir.
-- Si no hay clientes, siguienteCliente() lo duerme con hayClientes.await().
-- El cliente que llega con el barbero dormido: barberoDormido = false, clienteDirecto = c y hayClientes.signal().
-- Cuando el barbero elige cliente: atendido = true y turno.signal() a ESE cliente concreto (no despierta a todos).
-- El corte se hace FUERA del candado: mientras corta, los clientes pueden seguir entrando y sentándose.
-- Fin: cerrar() pone cerrada = true y hace signal(); siguienteCliente() devuelve null y el barbero sale del bucle.
--->
+El barbero y los clientes comparten un único objeto, `SalaEspera`, que guarda la cola, `barberoDormido`, `clienteDirecto`, `cerrada` y los contadores. Todo se modifica con un `ReentrantLock(true)` cogido, y hay dos tipos de condiciones: `hayClientes` (donde duerme el barbero) y una condición `turno` por cada cliente (donde espera a que lo llamen).
+
+**Bucle del barbero.** El hilo `Barbero` repite: `siguienteCliente(anterior)` → `cortarPelo()` (2000 ms) → vuelta a empezar. Si no hay nadie esperando, `siguienteCliente()` lo duerme con `hayClientes.await()`. El barbero no programa el dormir ni el despertar: lo hace la sala.
+
+**Cliente que llega con el barbero dormido.** `entrar()` pone `barberoDormido = false`, guarda al cliente en `clienteDirecto` y hace `hayClientes.signal()`. Ese cliente pasa directamente a la silla de trabajo, sin ocupar silla de espera, y el barbero lo coge antes que a nadie de la cola.
+
+**Llamar a un cliente concreto.** Cuando el barbero elige al siguiente, pone `atendido = true` y hace `turno.signal()` sobre la condición de **ese** cliente. No se despierta a todos los que esperan, solo al que le toca. El cliente impaciente espera con `awaitNanos()`: si se le acaba el tiempo, comprueba `atendido` con el mismo candado, y solo si sigue en `false` se marcha como desertor.
+
+**El corte, fuera del candado.** `cortarPelo()` hace el `Thread.sleep(2000)` en la clase `Barbero`, sin tener cogido el candado de la sala. Mientras el barbero corta, los clientes pueden seguir entrando y sentándose. Si el `sleep` estuviera dentro de `siguienteCliente()`, la sala quedaría bloqueada durante cada corte.
+
+**Fin de la simulación.** `cerrar()` pone `cerrada = true` y hace `hayClientes.signal()` por si el barbero está dormido. `siguienteCliente()` atiende primero a los que queden en la cola y, cuando no hay nadie y la sala está cerrada, devuelve `null`; entonces el barbero sale del bucle y el hilo termina.
 
 ---
 
@@ -123,38 +126,71 @@ Javadoc, memoria y bitácora: entre los tres.
 
 > **Escribe: Sergio**
 
-<!-- Qué escribir:
-- Sin interbloqueo (deadlock): solo hay UN candado, así que no puede haber espera circular entre candados. Además todo unlock() está en un finally.
-- Sin inanición (starvation): ReentrantLock(true) da el candado por orden de llegada.
-- Sin espera activa (busy-waiting): todas las esperas son await()/awaitNanos(), nunca bucles que pregunten sin parar.
-- Sin despertar perdido: await() suelta el candado y duerme en un paso.
-- Despertares espurios: todas las esperas van en while, no en if.
-- El caso del cierre: sin el signal() de cerrar() el barbero se quedaría dormido para siempre y el programa no terminaría.
--->
+**Sin interbloqueo (deadlock).** Solo hay un candado de sala, así que no puede haber espera circular entre candados. Cada `lock()` va con su `unlock()` en un `finally`, por lo que el candado se libera aunque haya una excepción. `Registro.log()` usa su propio monitor y se llama con el candado de la sala cogido, pero `Registro` nunca pide el candado de la sala, así que el orden de adquisición es siempre el mismo (sala → registro) y no se puede cerrar un ciclo.
+
+**Sin inanición (starvation).** El candado es justo, `ReentrantLock(true)`: los hilos lo consiguen por orden de llegada, así que ninguno se queda esperándolo indefinidamente. La cola es FIFO, salvo los VIP, que van en cabecera; un VIP puede adelantar a un cliente normal, pero en la simulación hay un número finito de clientes, así que todos acaban siendo atendidos, se marchan por sala llena o desertan.
+
+**Sin espera activa (busy-waiting).** Todas las esperas son bloqueantes: `await()` y `awaitNanos()` en la sala, y `Thread.sleep()` en el corte. No hay ningún bucle que pregunte sin parar si ha cambiado algo, así que los hilos que esperan no consumen CPU.
+
+**Sin despertar perdido.** `await()` suelta el candado y se duerme en un solo paso. Como quien manda el `signal()` también tiene el candado cogido, no puede colarse entre la comprobación y el sueño, y el aviso nunca se pierde.
+
+**Despertares espurios.** Todas las esperas van dentro de un `while` (por ejemplo `while (!c.atendido)`) y no de un `if`, de modo que si un hilo se despierta sin motivo vuelve a comprobar la condición y, si no se cumple, se duerme otra vez.
+
+**El caso del cierre.** Sin el `signal()` de `cerrar()`, un barbero dormido nunca se enteraría de que la barbería ha cerrado: se quedaría esperando para siempre, el hilo no terminaría y el programa se quedaría colgado en el `barbero.join()` del `Main`.
 
 ---
 
 ## 8. Pruebas y resultados
 
-> **Escribe: Sergio**
+**Ejecucion normal.** [00:10.040] [RESUMEN] Atendidos: 5 | Marchados por sala llena: 8 | Desertores: 2 | Total: 15/15
 
 ### 8.1 Ejecución normal (N = 4, 15 clientes)
 
 ![Ejecución normal](docs/capturas/prueba_normal.png)
 
-<!-- Comentar la salida: VIP en cabecera, deserciones a los 3 s, sala llena, cierre automático. -->
+Configuración: 4 sillas de espera, 15 clientes, uno cada 250 ms y cortes de 2000 ms. Los clientes con id múltiplo de 4 son VIP, los múltiplos de 3 impacientes (el 12 es VIP) y el resto normales.
+
+Qué se observa en la salida:
+
+- **Barbero dormido al inicio:** en `[00:00.043]` el barbero pasa a estado `DORMIDO` porque no hay clientes, y en `[00:00.103]` el cliente #1 entra y lo despierta (`LLEGADA`), pasando directamente a la silla de trabajo sin ocupar silla de espera.
+- **VIP en cabecera:** el cliente #4 (VIP) llega en `[00:00.796]` con el #2 y el #3 ya esperando y se coloca en cabecera. Cuando el barbero termina con el #1 (`[00:02.126]`), llama primero al #4, aunque el #2, el #3 y el #5 llevaban más tiempo sentados.
+- **Sala llena:** con las 4 sillas ocupadas desde `[00:01.046]`, los clientes #6, #7, #8 y #9 se marchan con `LLENO` entre `00:01.296` y `00:02.048`. Al liberarse una silla, el #10 se sienta en `[00:02.300]` y la sala vuelve a llenarse, por lo que se marchan también los #11, #12, #13 y #14. En total son 8 clientes por sala llena. Dos de ellos (#8 y #12) son VIP: el VIP solo pasa a la cabecera si hay silla libre, y si no la hay, se marcha igual que los demás. Y los impacientes #6 y #9 también se marchan por sala llena, no por deserción.
+- **Deserciones:** hay dos, y las dos tras superar los 3 s de espera.
+  - El #3 se sentó en `[00:00.544]` y desertó en `[00:03.552]`, sin llegar a ser llamado.
+  - El #15 se sentó en `[00:03.555]` y desertó en `[00:06.556]`.
+  - La silla que dejó libre el #3 la ocupó el #15 solo 3 ms después, lo que confirma que la deserción libera la silla.
+- **Cierre automático:** cuando terminan todos los hilos de cliente, `Main` llama a `cerrar()` mientras el barbero aún está cortando al #10. En cuanto acaba (`[00:10.138]`), `siguienteCliente()` ve que la sala está cerrada y vacía, devuelve `null` y el hilo termina sin quedarse dormido. El programa acaba solo (`exit code 0`).
+- **Formato:** todas las líneas tienen la forma `[mm:ss.mmm] [ETIQUETA] mensaje`, con los tiempos en orden creciente y sin líneas mezcladas.
+- **Resumen final:** atendidos 5 (#1, #4, #2, #5 y #10) + marchados por sala llena 8 + desertores 2 = **15 clientes**.
 
 ### 8.2 Pruebas de estrés
 
 | Prueba | Sillas (N) | Clientes | Atendidos | Marchados | Desertores | Total | ¿Termina? |
 |---|---|---|---|---|---|---|---|
 | Normal | 4 | 15 | 5 | 8 | 2 | 15 | Sí |
-| Una sola silla | 1 | 15 | | | | | |
-| Muchas sillas | 10 | 15 | | | | | |
-| Muchos clientes | 4 | 50 | | | | | |
-| Llegadas sin pausa | 4 | 50 | | | | | |
+| Una sola silla | 1 | 15 | 3 | 12 | 0 | 15 | Sí |
+| Muchas sillas | 10 | 15 | 9 | 2 | 4 | 15 | Sí |
+| Muchos clientes | 4 | 50 | 9 | 33 | 8 | 50 | Sí |
+| Llegadas sin pausa | 4 | 50 | 4 | 45 | 1 | 50 | Sí |
 
-<!-- La comprobación clave en todas: Atendidos + Marchados + Desertores = Total de clientes, y el programa termina siempre (sin bloqueos). Poner captura de cada prueba. -->
+*"Marchados" son los clientes que se van por sala llena; los desertores se cuentan aparte.*
+
+**Una sola silla** [00:06.065] [RESUMEN] Atendidos: 3 | Marchados por sala llena: 12 | Desertores: 0 | Total: 15/15
+**Muchas sillas** [00:18.122] [RESUMEN] Atendidos: 9 | Marchados por sala llena: 2 | Desertores: 4 | Total: 15/15
+**Muchos clientes** [00:18.039] [RESUMEN] Atendidos: 9 | Marchados por sala llena: 33 | Desertores: 8 | Total: 50/50
+**Llegadas sin pausa** [00:08.057] [RESUMEN] Atendidos: 4 | Marchados por sala llena: 45 | Desertores: 1 | Total: 50/50
+
+**Comprobación:** en las cinco pruebas `Atendidos + Marchados + Desertores = Total de clientes`, y el programa termina siempre sin bloquearse.
+
+**Qué se observa:**
+
+- **Una sola silla (N = 1):** 12 de 15 clientes se marchan por sala llena y no hay ningún desertor. Quien llega a sentarse espera como mucho un corte (unos 1,8 s), menos que los 3 s del impaciente.
+- **Muchas sillas (N = 10):** casi nadie se marcha por sala llena (solo el #13 y el #14), pero aparecen 4 desertores (#3, #6, #9 y #15), porque la cola es larga y los impacientes agotan sus 3 s. Los VIP #8, #12 y #4 pasan por delante de los normales: el #2 se sentó en `00:00.255` y no fue atendido hasta `00:08.075`, pero acabó siéndolo.
+- **Muchos clientes (50):** mismas tendencias que la ejecución normal, a mayor escala: 33 se marchan por sala llena y 8 desertan. Todos los cortes encadenados, sin ningún hueco, y el último termina en `00:18.034`.
+- **Llegadas sin pausa:** los 50 clientes llegan en unos 12 ms. El #1 despierta al barbero, cuatro se sientan (#3, #4, #2 y #8) y los 45 restantes se marchan con `LLENO`. Se atiende primero a los VIP (#8 y #4) y luego al normal (#2); el impaciente #3 deserta a los 3 s. Las líneas de log salen con los ids desordenados porque los hilos compiten por el candado, pero los tiempos nunca retroceden y ninguna línea se mezcla.
+- **Duración:** el programa dura casi exactamente 2 s por cliente atendido (6, 18, 18 y 8 s). El barbero nunca está parado una vez empieza, así que el rendimiento lo limita el barbero y no el número de sillas ni el ritmo de llegada.
+
+**Conclusión:** ninguna prueba produce interbloqueo, cliente perdido ni línea mezclada. Cambiar el número de sillas, de clientes o el ritmo de llegada solo modifica el reparto entre atendidos, marchados y desertores.
 
 ---
 
