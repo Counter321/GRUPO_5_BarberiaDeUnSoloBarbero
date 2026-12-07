@@ -160,33 +160,45 @@ Javadoc, memoria y bitácora: entre los tres.
 
 ## 9. Proceso seguido, problemas y soluciones
 
-> **Escribe: Fernando**
-
-<!-- Qué escribir:
-- Cómo empezamos: diseño en grupo de clases y métodos, esqueleto en main con un TODO por persona.
-- Problemas y cómo se resolvieron, por ejemplo:
-  | Problema | Solución |
-  | Se subieron ramas a main sin revisión y main dejó de compilar | Se corrigió Cliente y Main y acordamos que todo cambio va por PR revisada por otro compañero |
-  | Main usaba boolean donde la sala devolvía Resultado (tres casos) | Se cambió a Resultado |
-  | Una PR revertida y otra que borraba código | Revert y nueva PR limpia |
-  | La revisión de la PR #9 detectó tres fallos (barbero dormido al cerrar, entrar() tras cerrar, LLENO fuera del candado) | Se corrigieron en la misma PR y se reabrió |
-  | Con el Main original nunca se veía un VIP en cabecera | Se cambió para que el cliente 4 sea VIP |
-  | El mensaje de deserción no seguía el formato del enunciado | Se ajustó a [DESERCIÓN] ... ¡Se marcha impaciente! |
-- Qué aprendimos.
--->
+> **Cómo empezamos.** Empezamos diseñando entre los tres las clases y los métodos que necesitaba el proyecto. Después, Aldair montó un esqueleto en `main` con 7 clases y un `TODO` por persona, repartió el trabajo y lo añadió a Trello, al documento de Google y a GitHub. A partir de ahí cada uno trabajó su parte en su propia rama: yo me encargué de `Cliente`, `ClienteNormal`, `ClienteImpaciente`, `ClienteVIP` y `Main`, y empecé por la clase base y el cliente normal para que los demás tipos pudieran heredar de ellas.
+>
+> **Problemas encontrados y cómo se resolvieron.**
+>
+> | Problema | Solución |
+> |---|---|
+> | Se subieron ramas a `main` sin revisión y `main` dejó de compilar | Se corrigieron `Cliente` y `Main` y acordamos que todo cambio va por pull request revisada por otro compañero |
+> | `Main` usaba `boolean` donde la sala devolvía `Resultado` (tres casos posibles) | Se cambió el `Main` para trabajar con `Resultado` |
+> | Una PR revertida y otra que borraba código | Se hizo un revert y se abrió una nueva PR limpia |
+> | La revisión de la PR #9 detectó tres fallos: barbero dormido al cerrar, `entrar()` tras cerrar y `LLENO` fuera del candado | Se corrigieron en la misma PR y se reabrió para revisarla de nuevo |
+> | Con el `Main` original nunca se veía un VIP en cabecera | Se cambió para que el cliente 4 sea VIP |
+> | El mensaje de deserción no seguía el formato del enunciado | Se ajustó a `[DESERCIÓN] ... ¡Se marcha impaciente!` |
+>
+> **Qué aprendimos.** Lo más importante fue ver que, en un trabajo en equipo con hilos, un fallo pequeño (un `boolean` donde hacían falta tres resultados, o una comprobación hecha fuera del candado) puede romper el programa entero o dar errores que solo aparecen a veces. También aprendimos que revisar el código de otro compañero antes de fusionarlo no es un trámite: la revisión de la PR #9 encontró tres fallos reales, y el problema de `main` sin compilar se habría evitado si ninguna rama hubiera llegado a `main` sin revisar. Por último, probar el programa con el `Main` y los distintos tipos de cliente nos sirvió para detectar cosas que a simple vista no se veían, como que nunca salía un VIP en cabecera.
 
 ---
 
 ## 10. Uso de Git y Scrum
 
-> **Escribe: Fernando**
-
-<!-- Qué escribir:
-- Git: una rama por persona, una PR por tarjeta, revisión de otro compañero antes del merge. Lista de PRs (#2, #6 a #11) con qué hizo cada una.
-- Captura del historial de commits o de la lista de PRs: docs/capturas/git_prs.png
-- Scrum: columnas del tablero (Historias de usuario, Backlog, En proceso, En pruebas, Terminado, Objetivos del sprint), tarjetas con QUÉ PASA EN LA BARBERÍA / QUÉ HAY QUE HACER EN JAVA / HECHO CUANDO.
-- Flujo de una tarjeta: el autor la pasa a En proceso y a En pruebas al abrir la PR; quien revisa y hace merge la pasa a Terminado.
--->
+> **Git.** Trabajamos con una rama por persona, una pull request por tarjeta y la revisión de otro compañero antes de hacer el merge. Tras los problemas de los primeros días, ningún cambio entra en `main` sin pasar por una PR revisada.
+>
+> Pull requests (PRs):
+>
+> - **#2:** <!-- Fernando: completar con lo que hizo esta PR -->
+> - **#6 y #7:** <!-- Fernando: completar con lo que hizo cada una -->
+> - **#8:** `siguienteCliente()` (Aldair).
+> - **#9:** `cerrar()` y contadores (Aldair). La revisión detectó tres fallos y se corrigieron en la misma PR.
+> - **#10:** `esperarTurno()` (Aldair).
+> - **#11:** mensaje de deserción con el formato del enunciado y cambio del `Main` para que se vea un VIP en cabecera (Aldair).
+>
+> ![Historial de PRs](docs/capturas/git_prs.png)
+>
+> **Scrum.** Organizamos el trabajo en un tablero de Trello con estas columnas: *Historias de usuario*, *Backlog*, *En proceso*, *En pruebas*, *Terminado* y *Objetivos del sprint*. Cada tarjeta explica la tarea en tres partes:
+>
+> - **Qué pasa en la barbería:** la situación que se quiere resolver, contada con el ejemplo de la barbería.
+> - **Qué hay que hacer en Java:** la tarea técnica concreta.
+> - **Hecho cuando:** el criterio para dar la tarjeta por terminada.
+>
+> El flujo de una tarjeta es el siguiente: el autor la pasa a *En proceso* al empezar y a *En pruebas* al abrir la PR; quien revisa la PR y hace el merge la pasa a *Terminado*.
 
 ---
 
