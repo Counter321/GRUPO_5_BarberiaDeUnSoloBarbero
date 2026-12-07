@@ -142,6 +142,8 @@ El barbero y los clientes comparten un único objeto, `SalaEspera`, que guarda l
 
 ## 8. Pruebas y resultados
 
+**Ejecucion normal.** [00:10.040] [RESUMEN] Atendidos: 5 | Marchados por sala llena: 8 | Desertores: 2 | Total: 15/15
+
 ### 8.1 Ejecución normal (N = 4, 15 clientes)
 
 ![Ejecución normal](docs/capturas/prueba_normal.png)
@@ -173,10 +175,10 @@ Qué se observa en la salida:
 
 *"Marchados" son los clientes que se van por sala llena; los desertores se cuentan aparte.*
 
-![Una sola silla](docs/capturas/prueba_1_silla.png)
-![Muchas sillas](docs/capturas/prueba_10_sillas.png)
-![Muchos clientes](docs/capturas/prueba_50_clientes.png)
-![Llegadas sin pausa](docs/capturas/prueba_sin_pausa.png)
+**Una sola silla** [00:06.065] [RESUMEN] Atendidos: 3 | Marchados por sala llena: 12 | Desertores: 0 | Total: 15/15
+**Muchas sillas** [00:18.122] [RESUMEN] Atendidos: 9 | Marchados por sala llena: 2 | Desertores: 4 | Total: 15/15
+**Muchos clientes** [00:18.039] [RESUMEN] Atendidos: 9 | Marchados por sala llena: 33 | Desertores: 8 | Total: 50/50
+**Llegadas sin pausa** [00:08.057] [RESUMEN] Atendidos: 4 | Marchados por sala llena: 45 | Desertores: 1 | Total: 50/50
 
 **Comprobación:** en las cinco pruebas `Atendidos + Marchados + Desertores = Total de clientes`, y el programa termina siempre sin bloquearse.
 
