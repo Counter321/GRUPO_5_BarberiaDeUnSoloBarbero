@@ -306,12 +306,19 @@ Qué se observa en la salida:
 
 Pull requests (PRs):
 
-- **#2:** <!-- Fernando: completar con lo que hizo esta PR -->
-- **#6 y #7:** <!-- Fernando: completar con lo que hizo cada una -->
+- **#1:** primeras versiones de `Registro` y `Barbero` (Sergio). Se fusionó sin revisión y con mensajes poco claros, así que se revirtió.
+- **#2:** `entrar()`: capacidad N, VIP en cabecera y despertar al barbero (Aldair).
+- **#3:** revert de la #1 para dejar `main` como estaba (Aldair).
+- **#4:** clases `Cliente`, `ClienteNormal`, `ClienteImpaciente`, `ClienteVIP` y `Main` (Fernando). Se fusionó sin revisión y `main` dejó de compilar; Aldair lo corrigió después.
+- **#5:** PR que borraba código en vez de añadirlo (Sergio). Se cerró sin fusionar.
+- **#6:** `Registro.log()` con la marca de tiempo `[mm:ss.mmm]` (Sergio), revisada por Aldair.
+- **#7:** hilo del `Barbero` con el bucle de atención y el corte de 2000 ms (Sergio).
 - **#8:** `siguienteCliente()` (Aldair).
 - **#9:** `cerrar()` y contadores (Aldair). La revisión detectó tres fallos y se corrigieron en la misma PR.
-- **#10:** `esperarTurno()` (Aldair).
-- **#11:** mensaje de deserción con el formato del enunciado y cambio del `Main` para que se vea un VIP en cabecera (Aldair).
+- **#10:** `esperarTurno()` y mensaje de deserción con el formato del enunciado (Aldair).
+- **#11:** cambio del `Main` para que el cliente 4 sea VIP y se vea la cabecera (Aldair).
+- **#12:** esqueleto de `MEMORIA.md` con la bitácora de los días 1 a 5, y nuevo `README` (Aldair).
+- **#13:** apartados 6, 7 y 8 de la memoria (Sergio).
 
 ![Historial de PRs](docs/capturas/git_prs.png)
 
