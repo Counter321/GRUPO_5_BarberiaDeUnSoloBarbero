@@ -90,17 +90,46 @@ Elegimos `ReentrantLock` con `Condition` porque nos da exclusión mutua, equidad
 
 ## 4. Estructura de datos de la cola de espera
 
-> **Escribe: Aldair**
+Los clientes que esperan sentados se guardan en una `ArrayDeque<Cliente>`, que es una cola doble: se pueden meter y sacar clientes por los dos extremos. Es justo lo que necesitamos, porque los clientes normales e impacientes entran por el final y los VIP por el principio, y el barbero siempre atiende al primero.
 
-<!-- Qué escribir:
-- ArrayDeque<Cliente> (cola doble): se puede añadir y sacar por los dos extremos.
-- Cliente normal e impaciente: addLast (al final). VIP: addFirst (cabecera). Barbero: pollFirst (siempre el primero). Desertor: remove(c) (deja su silla libre).
-- No es thread-safe por sí sola: por eso solo se toca con el candado cogido.
-- clienteDirecto: el cliente que despierta al barbero no ocupa silla de espera, pasa directo a la silla de trabajo.
-- Ejemplo con la salida real: el #4 VIP entra en cabecera y el barbero lo llama antes que al #2.
--->
+### Cómo entra y sale cada uno
 
----
+| Quién | Operación | Qué hace |
+|---|---|---|
+| Cliente normal o impaciente | `addLast(c)` | Se sienta al final de la cola |
+| Cliente VIP | `addFirst(c)` | Se coloca en la cabecera, delante de todos |
+| Barbero | `pollFirst()` | Saca al primero de la cola para atenderlo |
+| Cliente impaciente que se cansa | `remove(c)` | Sale de la cola y deja su silla libre |
+
+El número de sillas ocupadas es simplemente el tamaño de la cola (`cola.size()`), y un cliente solo puede sentarse si `cola.size()` es menor que la capacidad N.
+
+### El cliente que despierta al barbero
+
+El cliente que llega cuando el barbero está dormido no entra en la cola: pasa directamente a la silla de trabajo. Lo guardamos aparte, en la variable `clienteDirecto`, y el barbero lo atiende antes que a nadie. Así no ocupa una silla de espera que no está usando.
+
+### La cola no es segura para hilos por sí sola
+
+`ArrayDeque` no está preparada para que varios hilos la usen a la vez. Por eso solo se toca dentro de los métodos de `SalaEspera`, siempre con el candado cogido. De esta forma, meter, sacar o quitar un cliente se hace de una vez, sin que otro hilo vea la cola a medias.
+
+### Ejemplo con la salida real
+
+```
+[00:00.754] [VIP] Cliente #4 (VIP) entra y se coloca en CABECERA de la sala de espera. (Ocupación: 3/4)
+[00:02.043] [CORTE] Barbero finaliza con Cliente #1 y llama a Cliente #4 (VIP).
+```
+
+Cuando llega el #4, ya estaban esperando el #2 y el #3. Como es VIP, se pone delante con `addFirst`, y cuando el barbero termina con el #1 lo llama a él antes que a los demás.
+
+### Por qué `ArrayDeque` y no otra estructura
+
+| Alternativa | Por qué no |
+|---|---|
+| `ArrayList` | Sacar al primero (`remove(0)`) obliga a mover todos los demás elementos una posición. |
+| `LinkedList` | Funcionaría igual, pero gasta más memoria y es algo más lenta que `ArrayDeque`. |
+| `PriorityQueue` | Ordena por prioridad, pero entre clientes del mismo tipo no respeta el orden de llegada sin añadir más datos. |
+| Dos colas (una VIP y otra normal) | También valdría, pero complica contar las sillas ocupadas y quitar a un desertor. Con una sola cola es más sencillo. |
+
+Un detalle de nuestra decisión: si llegan dos VIP, el último en llegar se pone el primero, porque el enunciado dice que el VIP se sitúa en la cabecera de la cola.
 
 ## 5. Tratamiento de los tiempos límite
 
