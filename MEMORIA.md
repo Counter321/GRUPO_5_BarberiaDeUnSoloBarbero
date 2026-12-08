@@ -106,7 +106,6 @@ Javadoc, memoria y bitácora: entre los tres.
 
 ## 6. Sincronización barbero-cliente
 
-> **Escribe: Sergio**
 
 El barbero y los clientes comparten un único objeto, `SalaEspera`, que guarda la cola, `barberoDormido`, `clienteDirecto`, `cerrada` y los contadores. Todo se modifica con un `ReentrantLock(true)` cogido, y hay dos tipos de condiciones: `hayClientes` (donde duerme el barbero) y una condición `turno` por cada cliente (donde espera a que lo llamen).
 
@@ -124,7 +123,6 @@ El barbero y los clientes comparten un único objeto, `SalaEspera`, que guarda l
 
 ## 7. Interbloqueo, inanición y espera activa
 
-> **Escribe: Sergio**
 
 **Sin interbloqueo (deadlock).** Solo hay un candado de sala, así que no puede haber espera circular entre candados. Cada `lock()` va con su `unlock()` en un `finally`, por lo que el candado se libera aunque haya una excepción. `Registro.log()` usa su propio monitor y se llama con el candado de la sala cogido, pero `Registro` nunca pide el candado de la sala, así que el orden de adquisición es siempre el mismo (sala → registro) y no se puede cerrar un ciclo.
 
@@ -146,7 +144,6 @@ El barbero y los clientes comparten un único objeto, `SalaEspera`, que guarda l
 
 ### 8.1 Ejecución normal (N = 4, 15 clientes)
 
-![Ejecución normal](docs/capturas/prueba_normal.png)
 
 Configuración: 4 sillas de espera, 15 clientes, uno cada 250 ms y cortes de 2000 ms. Los clientes con id múltiplo de 4 son VIP, los múltiplos de 3 impacientes (el 12 es VIP) y el resto normales.
 
@@ -173,12 +170,29 @@ Qué se observa en la salida:
 | Muchos clientes | 4 | 50 | 9 | 33 | 8 | 50 | Sí |
 | Llegadas sin pausa | 4 | 50 | 4 | 45 | 1 | 50 | Sí |
 
-*"Marchados" son los clientes que se van por sala llena; los desertores se cuentan aparte.*
+**Una sola silla**
 
-**Una sola silla** [00:06.065] [RESUMEN] Atendidos: 3 | Marchados por sala llena: 12 | Desertores: 0 | Total: 15/15
-**Muchas sillas** [00:18.122] [RESUMEN] Atendidos: 9 | Marchados por sala llena: 2 | Desertores: 4 | Total: 15/15
-**Muchos clientes** [00:18.039] [RESUMEN] Atendidos: 9 | Marchados por sala llena: 33 | Desertores: 8 | Total: 50/50
-**Llegadas sin pausa** [00:08.057] [RESUMEN] Atendidos: 4 | Marchados por sala llena: 45 | Desertores: 1 | Total: 50/50
+```
+[00:06.065] [RESUMEN] Atendidos: 3 | Marchados por sala llena: 12 | Desertores: 0 | Total: 15/15
+```
+
+**Muchas sillas**
+
+```
+[00:18.122] [RESUMEN] Atendidos: 9 | Marchados por sala llena: 2 | Desertores: 4 | Total: 15/15
+```
+
+**Muchos clientes**
+
+```
+[00:18.039] [RESUMEN] Atendidos: 9 | Marchados por sala llena: 33 | Desertores: 8 | Total: 50/50
+```
+
+**Llegadas sin pausa**
+
+```
+[00:08.057] [RESUMEN] Atendidos: 4 | Marchados por sala llena: 45 | Desertores: 1 | Total: 50/50
+```
 
 **Comprobación:** en las cinco pruebas `Atendidos + Marchados + Desertores = Total de clientes`, y el programa termina siempre sin bloquearse.
 
