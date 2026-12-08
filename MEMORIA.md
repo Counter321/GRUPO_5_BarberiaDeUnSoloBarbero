@@ -7,7 +7,6 @@
 - **Repositorio GitHub:** https://github.com/Counter321/GRUPO_5_BarberiaDeUnSoloBarbero
 - **Tablero Trello:** https://trello.com/b/TyUYw0eU/g5ut1ut2
 
-> **Nota para el grupo (borrar antes de entregar):** cada uno rellena solo su apartado, en su rama y con su pull request. Las capturas se guardan en la carpeta `docs/capturas/` con el nombre que pone en cada hueco. Para ver cómo queda, en VS Code pulsad **Ctrl+Shift+V**.
 
 ---
 
