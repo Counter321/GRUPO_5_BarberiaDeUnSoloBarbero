@@ -28,11 +28,11 @@ public class Registro {
         inicio = System.currentTimeMillis();
     }
 
-    /**
+     /**
      * Imprime un evento con marca de tiempo.
      *
      * @param etiqueta tipo de evento (BARBERO, LLEGADA, ESPERA, VIP,
-     *                 DESERCION, CORTE, LLENO)
+     *                 DESERCIÓN, CORTE, LLENO, CERRADA)
      * @param mensaje  texto del evento
      */
     public static synchronized void log(String etiqueta, String mensaje) {
