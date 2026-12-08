@@ -334,8 +334,6 @@ El flujo de una tarjeta es el siguiente: el autor la pasa a *En proceso* al empe
 
 ## 11. Bitácora
 
-> **Responsable de pasarla: Fernando. Cada uno revisa y completa sus textos.**
-
 ### Día 1 (25/11/2026)
 
 ![Inicio día 1](docs/capturas/dia1_inicio.png)
@@ -348,17 +346,17 @@ Hoy declaramos las tareas de cada uno, las repartimos y empezamos a trabajar en 
 
 ![Final día 1](docs/capturas/dia1_final.png)
 
-### Día 2
+### Día 2 (26/11/2026)
 
 ![Inicio día 2](docs/capturas/dia2_inicio.png)
 
-- **Aldair:** Avancé con la tarjeta 1 y subí una pull request para que se revisara. Después creé mi rama `Rama_Aldair` para trabajar independientemente de los demás.
-- **Sergio:** Hice la clase Barbero; como ayer terminé la clase Registro, las mandé en una pull request para que las revisaran. <!-- Sergio: completa la frase, en el documento estaba cortada -->
+- **Aldair:** Avancé con la tarjeta de `entrar()` y subí una pull request para que se revisara. Después creé mi rama `Rama_Aldair` para trabajar independientemente de los demás.
+- **Sergio:** Hice la clase Barbero; como el día anterior terminé la clase Registro, las mandé en una pull request para que las revisaran.
 - **Fernando:** Terminé las clases `Cliente` y `ClienteNormal` y las subí a GitHub en una rama nueva para mi parte del trabajo.
 
 ![Final día 2](docs/capturas/dia2_final.png)
 
-### Día 3
+### Día 3 (27/11/2026)
 
 ![Inicio día 3](docs/capturas/dia3_inicio.png)
 
@@ -366,7 +364,7 @@ Hoy declaramos las tareas de cada uno, las repartimos y empezamos a trabajar en 
 - **Sergio:** Revisé las ramas de Aldair y Fernando. La de Aldair estaba correcta y la subí a `main`; en la de Fernando no me fijé en que tenía un error y también la subí. Tuve que borrar mi rama porque surgió un error.
 - **Fernando:** Empecé las dos clases de cliente que faltaban, además del `Main`.
 
-<!-- FALTA: final del día 3 (texto y captura). Si no hay captura, usad el registro de actividad de Trello y decidlo aquí. -->
+Al final del día se había revertido la PR #1 y estaban fusionadas en `main` la PR #2 (`entrar()`) y la PR #4 (clases de cliente y `Main`).
 
 ![Final día 3](docs/capturas/dia3_final.png)
 
@@ -374,11 +372,11 @@ Hoy declaramos las tareas de cada uno, las repartimos y empezamos a trabajar en 
 
 ![Inicio día 4](docs/capturas/dia4_inicio.png)
 
-- **Aldair:** <!-- completar -->
-- **Sergio:** <!-- completar -->
+- **Aldair:** Terminé la tarjeta `entrar()` y empecé con la siguiente, `siguienteCliente()`, aunque ese día no llegué a terminarla.
 - **Fernando:** Terminé las dos clases de cliente que faltaban junto al `Main` y empecé a hacer pruebas para comprobar que todo funcionaba correctamente.
+- **Sergio:** Tuve que crear una rama nueva, bajar de nuevo todo lo de `main` y volver a hacer mis tarjetas desde el principio.
 
-<!-- FALTA: final del día 4 (texto y captura). -->
+Este día no se subieron cambios nuevos al repositorio.
 
 ![Final día 4](docs/capturas/dia4_final.png)
 
@@ -386,18 +384,33 @@ Hoy declaramos las tareas de cada uno, las repartimos y empezamos a trabajar en 
 
 ![Inicio día 5](docs/capturas/dia5_inicio.png)
 
-- **Aldair:** Corregí `Cliente` y `Main` porque `main` no compilaba. Terminé las tarjetas `siguienteCliente()` (PR #8) y `cerrar()` con contadores (PR #9), y apliqué los cambios que pidió Sergio en la revisión. Después hice `esperarTurno()` (PR #10), ajusté el mensaje de deserción al formato del enunciado y cambié el `Main` para que se vea un VIP en cabecera (PR #11).
-- **Sergio:** Creé mi nueva rama, terminé las clases `Registro` y `Barbero` y revisé y fusioné las PRs de mis compañeros.
+- **Aldair:** Corregí `Cliente` y `Main` porque `main` no compilaba. Terminé las tarjetas `siguienteCliente()` (PR #8) y `cerrar()` con contadores (PR #9), y apliqué los cambios que pidió Sergio en la revisión. Después hice `esperarTurno()`, ajusté el mensaje de deserción al formato del enunciado y cambié el `Main` para que se vea un VIP en cabecera.
+- **Sergio:** En mi nueva rama terminé las clases `Registro` y `Barbero`, y revisé y fusioné las PRs de mis compañeros.
 - **Fernando:** Seguí haciendo pruebas con el `Main` y las clases de cliente para comprobar que todo funciona.
 
 ![Final día 5](docs/capturas/dia5_final.png)
 
-### Día 6
+### Día 6 (03/12/2026)
 
 ![Inicio día 6](docs/capturas/dia6_inicio.png)
 
-- **Aldair:** <!-- completar -->
-- **Sergio:** <!-- completar -->
-- **Fernando:** <!-- completar -->
+- **Aldair:** Terminé todas mis tarjetas de código (PR #10, `esperarTurno()`, y PR #11, VIP en el `Main`). Después creé el esqueleto de la memoria y el nuevo README (PR #12) y escribí mis apartados 2 y 3.
+- **Sergio:** Revisé y fusioné las PRs #10, #11 y #12.
+- **Fernando:** Sin cambios en el repositorio este día.
+
 
 ![Final día 6](docs/capturas/dia6_final.png)
+
+### Día 7 (08/12/2026)
+
+![Inicio día 7](docs/capturas/dia7_inicio.png)
+
+Desde el 04/12 hasta hoy cada uno terminó sus apartados de la memoria:
+
+- **Aldair:** Escribí los apartados 4 y 5 de la memoria, completé la lista de pull requests del apartado 10 y pasé la bitácora del documento de Google a la memoria.
+- **Sergio:** Escribí los apartados 6, 7 y 8 de la memoria, con las pruebas de estrés (PR #13).
+- **Fernando:** Escribí los apartados 9 y 10 de la memoria y subí las capturas de Trello de la bitácora.
+
+Al final del día quedan terminados la memoria y el Javadoc.
+
+![Final día 7](docs/capturas/dia7_final.png)
