@@ -227,10 +227,9 @@ El barbero y los clientes comparten un único objeto, `SalaEspera`, que guarda l
 
 ## 8. Pruebas y resultados
 
-**Ejecucion normal.** [00:10.040] [RESUMEN] Atendidos: 5 | Marchados por sala llena: 8 | Desertores: 2 | Total: 15/15
-
 ### 8.1 Ejecución normal (N = 4, 15 clientes)
 
+![Ejecución normal](docs/capturas/prueba_normal.png)
 
 Configuración: 4 sillas de espera, 15 clientes, uno cada 250 ms y cortes de 2000 ms. Los clientes con id múltiplo de 4 son VIP, los múltiplos de 3 impacientes (el 12 es VIP) y el resto normales.
 
