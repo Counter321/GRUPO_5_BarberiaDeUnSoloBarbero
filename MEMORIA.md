@@ -131,19 +131,63 @@ Cuando llega el #4, ya estaban esperando el #2 y el #3. Como es VIP, se pone del
 
 Un detalle de nuestra decisión: si llegan dos VIP, el último en llegar se pone el primero, porque el enunciado dice que el VIP se sitúa en la cabecera de la cola.
 
+---
+
 ## 5. Tratamiento de los tiempos límite
 
-> **Escribe: Aldair**
+El cliente impaciente solo espera 3 segundos a que el barbero lo llame. Si en ese tiempo no lo llaman, se levanta, deja su silla libre y se marcha. Lo importante es cómo espera esos 3 segundos y qué pasa si el tiempo se acaba justo cuando el barbero lo llama.
 
-<!-- Qué escribir:
-- El impaciente espera con turno.awaitNanos(restante), no con un bucle que mire el reloj: está BLOQUEADO, no gasta CPU (sin espera activa).
-- awaitNanos devuelve el tiempo que le queda: si se despierta antes (despertar espurio), vuelve a esperar solo lo que falta. Por eso va en un while.
-- Al terminar, comprueba c.atendido CON EL CANDADO COGIDO:
-  - true: el barbero lo llamó a tiempo, se queda.
-  - false: se saca de la cola, desertores++ e imprime [DESERCIÓN].
-- Por qué nunca acaba atendido y marchado a la vez: las dos decisiones se toman con el mismo candado, solo una puede ocurrir primero.
-- Ejemplo real: el #3 se sienta a los 0,5 s y se marcha a los 3,5 s; su silla la ocupa el #15 al instante.
--->
+### Espera sin gastar CPU
+
+El impaciente no espera con un bucle que mire el reloj una y otra vez. Eso sería espera activa: el hilo estaría ocupando la CPU todo el rato solo para preguntar si ya han pasado los 3 segundos. Por ejemplo, esto es lo que **no** hacemos:
+
+```java
+// MAL: espera activa
+while (!c.atendido && System.currentTimeMillis() < fin) {
+    // vuelve a preguntar sin parar
+}
+```
+
+En su lugar, el cliente espera en su condición `turno` con `awaitNanos()`:
+
+```java
+long restanteNanos = TimeUnit.MILLISECONDS.toNanos(maxEsperaMs);
+while (!c.atendido && restanteNanos > 0) {
+    restanteNanos = c.turno.awaitNanos(restanteNanos);
+}
+```
+
+Con `awaitNanos()` el hilo queda bloqueado y no gasta CPU. Se despierta solo en dos casos: cuando el barbero le hace `signal()` porque le toca, o cuando se acaba el tiempo.
+
+Tampoco usamos `Thread.sleep(3000)`, porque el cliente dormiría los 3 segundos enteros aunque el barbero lo llamara antes, y además `sleep` no suelta el candado.
+
+### Por qué va dentro de un `while`
+
+`awaitNanos()` devuelve el tiempo que le queda por esperar. A veces un hilo se puede despertar sin que nadie le haya avisado (despertar espurio). Como la espera va dentro de un `while`, el cliente vuelve a comprobar si lo han atendido y, si no, sigue esperando solo el tiempo que le falta, no otros 3 segundos enteros.
+
+### Atendido o desertor, nunca las dos cosas
+
+Al salir del bucle, el cliente comprueba `c.atendido` con el candado cogido:
+
+- Si es `true`, el barbero lo llamó a tiempo y se queda para el corte.
+- Si es `false`, se le ha acabado el tiempo: sale de la cola con `cola.remove(c)`, se suma un desertor (`desertores++`) y se imprime el mensaje de `DESERCIÓN`.
+
+El caso delicado es cuando al impaciente se le acaba el tiempo justo cuando el barbero lo va a llamar. Como el barbero (al poner `atendido = true`) y el cliente (al comprobarlo) usan el mismo candado, solo uno de los dos puede actuar primero:
+
+- Si el barbero coge antes el candado, marca al cliente como atendido y el cliente, al comprobarlo, se queda.
+- Si el cliente coge antes el candado, se saca de la cola y, cuando el barbero entra, ya no lo encuentra.
+
+Así un cliente nunca puede acabar atendido y marchado a la vez, y los contadores siempre cuadran.
+
+### Ejemplo con la salida real
+
+```
+[00:00.503] [ESPERA] Cliente #3 (Impaciente) se sienta en sala de espera. (Ocupación: 2/4)
+[00:03.515] [DESERCIÓN] Cliente #3 ha superado los 3s de espera. ¡Se marcha impaciente! (Ocupación: 3/4)
+[00:03.516] [ESPERA] Cliente #15 (Impaciente) se sienta en sala de espera. (Ocupación: 4/4)
+```
+
+El #3 se sienta a los 0,5 s y se marcha a los 3,5 s, justo 3 segundos después. Una milésima más tarde, el #15 ocupa la silla que ha dejado libre, lo que demuestra que `cola.remove(c)` libera la silla de verdad.
 
 ---
 
