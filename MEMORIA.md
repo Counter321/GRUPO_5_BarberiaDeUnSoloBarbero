@@ -7,7 +7,6 @@
 - **Repositorio GitHub:** https://github.com/Counter321/GRUPO_5_BarberiaDeUnSoloBarbero
 - **Tablero Trello:** https://trello.com/b/TyUYw0eU/g5ut1ut2
 
-> **Nota para el grupo (borrar antes de entregar):** cada uno rellena solo su apartado, en su rama y con su pull request. Las capturas se guardan en la carpeta `docs/capturas/` con el nombre que pone en cada hueco. Para ver cómo queda, en VS Code pulsad **Ctrl+Shift+V**.
 
 ---
 
@@ -41,66 +40,153 @@ Javadoc, memoria y bitácora: entre los tres.
 
 ## 2. El problema y sus puntos críticos
 
-> **Escribe: Aldair**
+La barbería tiene un barbero, una silla de trabajo y N sillas de espera (en nuestra simulación, 4). Si no hay clientes, el barbero se duerme. Cuando llega un cliente y el barbero duerme, lo despierta y pasa directamente a cortarse el pelo, que dura 2000 ms. Si el barbero está ocupado, el cliente se sienta si hay silla libre y, si no la hay, se marcha. Hay tres tipos de cliente: el normal espera lo que haga falta, el impaciente se marcha si en 3 segundos no le han atendido, y el VIP se coloca el primero de la cola.
 
-<!-- Qué escribir:
-- Descripción del problema: 1 barbero (hilo), 1 silla de trabajo, N sillas de espera; corte de 2000 ms; los tres tipos de cliente.
-- Qué hilos hay: Main, Barbero y un hilo por cliente; todos comparten la SalaEspera.
-- Puntos críticos (race conditions) y QUÉ pasaría sin sincronizar:
-  1. La última silla libre: dos clientes comprueban a la vez que hay sitio y se sientan los dos (5 personas en 4 sillas).
-  2. El despertar del barbero: un cliente llega justo entre "no hay nadie" y "me duermo" y el aviso se pierde (despertar perdido): barbero dormido con gente esperando.
-  3. La deserción en el último momento: al impaciente se le acaba el tiempo justo cuando el barbero lo llama; podría acabar atendido y marchado a la vez.
-  4. El VIP en cabecera: si dos hilos tocan la cola a la vez, se puede corromper el orden.
-- Causa raíz: varios hilos leen y modifican el mismo estado (cola, barberoDormido, contadores) y la operación "comprobar y después actuar" no es atómica.
--->
+En el programa hay un hilo para el barbero, un hilo para cada cliente y el hilo principal (Main), que crea a los demás. Todos comparten un único objeto, la sala de espera (`SalaEspera`), y ahí es donde aparecen los problemas.
+
+### Puntos críticos
+
+| Punto crítico | Qué podría pasar sin sincronizar |
+|---|---|
+| La última silla libre | Dos clientes comprueban a la vez que queda una silla y se sientan los dos: habría 5 personas en 4 sillas. |
+| El despertar del barbero | El barbero ve que no hay nadie y, justo antes de dormirse, llega un cliente y le avisa. El aviso se pierde y el barbero se queda dormido con un cliente esperando (despertar perdido). |
+| La deserción del impaciente | Al impaciente se le acaban los 3 segundos justo cuando el barbero lo llama. Podría acabar atendido y marchado a la vez, y los contadores no cuadrarían. |
+| La cabecera del VIP | Si un VIP se pone delante mientras el barbero saca al siguiente de la cola, el orden de la cola se puede romper. |
+
+### Causa de fondo
+
+Todos estos fallos tienen el mismo origen: varios hilos leen y modifican los mismos datos (la cola, si el barbero duerme y los contadores) al mismo tiempo, y operaciones como "comprobar si hay sitio y después sentarse" no son atómicas. Entre la comprobación y la acción, otro hilo puede cambiar los datos. Por eso hace falta que todas esas operaciones se hagan como un bloque que solo un hilo puede ejecutar a la vez.
 
 ---
 
 ## 3. Mecanismos de sincronización elegidos
 
-> **Escribe: Aldair**
+Toda la información compartida (la cola de clientes, si el barbero duerme, el cliente que lo ha despertado, si la barbería está cerrada y los contadores) está dentro de un único objeto, `SalaEspera`. Ningún otro hilo toca esos datos directamente: siempre pasan por los métodos de la sala, y todos esos métodos trabajan con el mismo candado cogido. Así la sala funciona como un monitor.
 
-<!-- Qué escribir:
-- SalaEspera es el único objeto compartido (monitor): todo el estado está dentro y solo se toca con el candado cogido.
-- ReentrantLock(true): exclusión mutua; el true lo hace JUSTO (los hilos entran por orden de llegada, sin inanición).
-- Condition hayClientes: donde duerme el barbero. Condition turno (una por cliente): donde espera cada cliente.
-- await() suelta el candado y bloquea en un solo paso (evita el despertar perdido). signal() despierta.
-- Tabla de alternativas descartadas y por qué:
-  | Alternativa | Por qué no |
-  | synchronized + wait/notify | bajo nivel, sin equidad, una sola cola de espera para todos |
-  | Semaphore | sirve para contar sillas, pero no da el orden VIP ni el aviso individual a cada cliente |
-  | LinkedBlockingDeque | válido, pero cuesta hacer atómicos "comprobar sitio + sentarse + imprimir" |
--->
+### Herramientas que usamos
+
+| Herramienta | Para qué la usamos |
+|---|---|
+| `ReentrantLock(true)` | Es el candado de la sala. Solo un hilo puede estar dentro a la vez, así que operaciones como "comprobar si hay silla y sentarse" se hacen de una vez, sin que otro hilo se meta en medio. El `true` lo hace justo: los hilos consiguen el candado por orden de llegada, y ninguno se queda esperando para siempre. |
+| `Condition hayClientes` | Es donde duerme el barbero cuando no hay nadie. Cuando llega un cliente, le hace `signal()` para despertarlo. |
+| `Condition turno` (una por cliente) | Es donde espera cada cliente sentado. Como cada uno tiene la suya, el barbero puede avisar justo al cliente que le toca, sin despertar a todos. |
+| `await()` | Duerme al hilo y suelta el candado en un solo paso. Así ningún cliente puede llegar justo entre "no hay nadie" y "me duermo", y no hay despertares perdidos. Además, el hilo queda bloqueado sin gastar CPU. |
+| `awaitNanos()` | Igual que `await()`, pero con tiempo máximo. Lo usa el cliente impaciente para esperar como mucho 3 segundos. |
+
+Todos los `unlock()` están dentro de un `finally`, para que el candado se suelte siempre, aunque salte una excepción.
+
+### Alternativas que descartamos
+
+| Alternativa | Por qué no la elegimos |
+|---|---|
+| `synchronized` con `wait()` y `notify()` | Es de más bajo nivel, no permite que el bloqueo sea justo y solo tiene una cola de espera para todos los hilos. Con `notify()` no podríamos elegir a qué cliente despertar. |
+| `Semaphore` | Serviría para contar las sillas libres, pero no resuelve el orden de la cola (el VIP delante) ni el aviso a cada cliente cuando le toca su turno. |
+| `LinkedBlockingDeque` | Es una cola ya preparada para hilos, pero nos costaba más hacer de una sola vez "comprobar si hay sitio, sentarse e imprimir el mensaje", y el mensaje podía salir desordenado. |
+
+Elegimos `ReentrantLock` con `Condition` porque nos da exclusión mutua, equidad y la posibilidad de avisar a cada hilo por separado, que es justo lo que necesita este problema.
 
 ---
 
 ## 4. Estructura de datos de la cola de espera
 
-> **Escribe: Aldair**
+Los clientes que esperan sentados se guardan en una `ArrayDeque<Cliente>`, que es una cola doble: se pueden meter y sacar clientes por los dos extremos. Es justo lo que necesitamos, porque los clientes normales e impacientes entran por el final y los VIP por el principio, y el barbero siempre atiende al primero.
 
-<!-- Qué escribir:
-- ArrayDeque<Cliente> (cola doble): se puede añadir y sacar por los dos extremos.
-- Cliente normal e impaciente: addLast (al final). VIP: addFirst (cabecera). Barbero: pollFirst (siempre el primero). Desertor: remove(c) (deja su silla libre).
-- No es thread-safe por sí sola: por eso solo se toca con el candado cogido.
-- clienteDirecto: el cliente que despierta al barbero no ocupa silla de espera, pasa directo a la silla de trabajo.
-- Ejemplo con la salida real: el #4 VIP entra en cabecera y el barbero lo llama antes que al #2.
--->
+### Cómo entra y sale cada uno
+
+| Quién | Operación | Qué hace |
+|---|---|---|
+| Cliente normal o impaciente | `addLast(c)` | Se sienta al final de la cola |
+| Cliente VIP | `addFirst(c)` | Se coloca en la cabecera, delante de todos |
+| Barbero | `pollFirst()` | Saca al primero de la cola para atenderlo |
+| Cliente impaciente que se cansa | `remove(c)` | Sale de la cola y deja su silla libre |
+
+El número de sillas ocupadas es simplemente el tamaño de la cola (`cola.size()`), y un cliente solo puede sentarse si `cola.size()` es menor que la capacidad N.
+
+### El cliente que despierta al barbero
+
+El cliente que llega cuando el barbero está dormido no entra en la cola: pasa directamente a la silla de trabajo. Lo guardamos aparte, en la variable `clienteDirecto`, y el barbero lo atiende antes que a nadie. Así no ocupa una silla de espera que no está usando.
+
+### La cola no es segura para hilos por sí sola
+
+`ArrayDeque` no está preparada para que varios hilos la usen a la vez. Por eso solo se toca dentro de los métodos de `SalaEspera`, siempre con el candado cogido. De esta forma, meter, sacar o quitar un cliente se hace de una vez, sin que otro hilo vea la cola a medias.
+
+### Ejemplo con la salida real
+
+```
+[00:00.754] [VIP] Cliente #4 (VIP) entra y se coloca en CABECERA de la sala de espera. (Ocupación: 3/4)
+[00:02.043] [CORTE] Barbero finaliza con Cliente #1 y llama a Cliente #4 (VIP).
+```
+
+Cuando llega el #4, ya estaban esperando el #2 y el #3. Como es VIP, se pone delante con `addFirst`, y cuando el barbero termina con el #1 lo llama a él antes que a los demás.
+
+### Por qué `ArrayDeque` y no otra estructura
+
+| Alternativa | Por qué no |
+|---|---|
+| `ArrayList` | Sacar al primero (`remove(0)`) obliga a mover todos los demás elementos una posición. |
+| `LinkedList` | Funcionaría igual, pero gasta más memoria y es algo más lenta que `ArrayDeque`. |
+| `PriorityQueue` | Ordena por prioridad, pero entre clientes del mismo tipo no respeta el orden de llegada sin añadir más datos. |
+| Dos colas (una VIP y otra normal) | También valdría, pero complica contar las sillas ocupadas y quitar a un desertor. Con una sola cola es más sencillo. |
+
+Un detalle de nuestra decisión: si llegan dos VIP, el último en llegar se pone el primero, porque el enunciado dice que el VIP se sitúa en la cabecera de la cola.
 
 ---
 
 ## 5. Tratamiento de los tiempos límite
 
-> **Escribe: Aldair**
+El cliente impaciente solo espera 3 segundos a que el barbero lo llame. Si en ese tiempo no lo llaman, se levanta, deja su silla libre y se marcha. Lo importante es cómo espera esos 3 segundos y qué pasa si el tiempo se acaba justo cuando el barbero lo llama.
 
-<!-- Qué escribir:
-- El impaciente espera con turno.awaitNanos(restante), no con un bucle que mire el reloj: está BLOQUEADO, no gasta CPU (sin espera activa).
-- awaitNanos devuelve el tiempo que le queda: si se despierta antes (despertar espurio), vuelve a esperar solo lo que falta. Por eso va en un while.
-- Al terminar, comprueba c.atendido CON EL CANDADO COGIDO:
-  - true: el barbero lo llamó a tiempo, se queda.
-  - false: se saca de la cola, desertores++ e imprime [DESERCIÓN].
-- Por qué nunca acaba atendido y marchado a la vez: las dos decisiones se toman con el mismo candado, solo una puede ocurrir primero.
-- Ejemplo real: el #3 se sienta a los 0,5 s y se marcha a los 3,5 s; su silla la ocupa el #15 al instante.
--->
+### Espera sin gastar CPU
+
+El impaciente no espera con un bucle que mire el reloj una y otra vez. Eso sería espera activa: el hilo estaría ocupando la CPU todo el rato solo para preguntar si ya han pasado los 3 segundos. Por ejemplo, esto es lo que **no** hacemos:
+
+```java
+// MAL: espera activa
+while (!c.atendido && System.currentTimeMillis() < fin) {
+    // vuelve a preguntar sin parar
+}
+```
+
+En su lugar, el cliente espera en su condición `turno` con `awaitNanos()`:
+
+```java
+long restanteNanos = TimeUnit.MILLISECONDS.toNanos(maxEsperaMs);
+while (!c.atendido && restanteNanos > 0) {
+    restanteNanos = c.turno.awaitNanos(restanteNanos);
+}
+```
+
+Con `awaitNanos()` el hilo queda bloqueado y no gasta CPU. Se despierta solo en dos casos: cuando el barbero le hace `signal()` porque le toca, o cuando se acaba el tiempo.
+
+Tampoco usamos `Thread.sleep(3000)`, porque el cliente dormiría los 3 segundos enteros aunque el barbero lo llamara antes, y además `sleep` no suelta el candado.
+
+### Por qué va dentro de un `while`
+
+`awaitNanos()` devuelve el tiempo que le queda por esperar. A veces un hilo se puede despertar sin que nadie le haya avisado (despertar espurio). Como la espera va dentro de un `while`, el cliente vuelve a comprobar si lo han atendido y, si no, sigue esperando solo el tiempo que le falta, no otros 3 segundos enteros.
+
+### Atendido o desertor, nunca las dos cosas
+
+Al salir del bucle, el cliente comprueba `c.atendido` con el candado cogido:
+
+- Si es `true`, el barbero lo llamó a tiempo y se queda para el corte.
+- Si es `false`, se le ha acabado el tiempo: sale de la cola con `cola.remove(c)`, se suma un desertor (`desertores++`) y se imprime el mensaje de `DESERCIÓN`.
+
+El caso delicado es cuando al impaciente se le acaba el tiempo justo cuando el barbero lo va a llamar. Como el barbero (al poner `atendido = true`) y el cliente (al comprobarlo) usan el mismo candado, solo uno de los dos puede actuar primero:
+
+- Si el barbero coge antes el candado, marca al cliente como atendido y el cliente, al comprobarlo, se queda.
+- Si el cliente coge antes el candado, se saca de la cola y, cuando el barbero entra, ya no lo encuentra.
+
+Así un cliente nunca puede acabar atendido y marchado a la vez, y los contadores siempre cuadran.
+
+### Ejemplo con la salida real
+
+```
+[00:00.503] [ESPERA] Cliente #3 (Impaciente) se sienta en sala de espera. (Ocupación: 2/4)
+[00:03.515] [DESERCIÓN] Cliente #3 ha superado los 3s de espera. ¡Se marcha impaciente! (Ocupación: 3/4)
+[00:03.516] [ESPERA] Cliente #15 (Impaciente) se sienta en sala de espera. (Ocupación: 4/4)
+```
+
+El #3 se sienta a los 0,5 s y se marcha a los 3,5 s, justo 3 segundos después. Una milésima más tarde, el #15 ocupa la silla que ha dejado libre, lo que demuestra que `cola.remove(c)` libera la silla de verdad.
 
 ---
 
@@ -140,10 +226,9 @@ El barbero y los clientes comparten un único objeto, `SalaEspera`, que guarda l
 
 ## 8. Pruebas y resultados
 
-**Ejecucion normal.** [00:10.040] [RESUMEN] Atendidos: 5 | Marchados por sala llena: 8 | Desertores: 2 | Total: 15/15
-
 ### 8.1 Ejecución normal (N = 4, 15 clientes)
 
+![Ejecución normal](docs/capturas/prueba_normal.png)
 
 Configuración: 4 sillas de espera, 15 clientes, uno cada 250 ms y cortes de 2000 ms. Los clientes con id múltiplo de 4 son VIP, los múltiplos de 3 impacientes (el 12 es VIP) y el resto normales.
 
@@ -233,12 +318,19 @@ Qué se observa en la salida:
 
 Pull requests (PRs):
 
-- **#2:** <!-- Fernando: completar con lo que hizo esta PR -->
-- **#6 y #7:** <!-- Fernando: completar con lo que hizo cada una -->
+- **#1:** primeras versiones de `Registro` y `Barbero` (Sergio). Se fusionó sin revisión y con mensajes poco claros, así que se revirtió.
+- **#2:** `entrar()`: capacidad N, VIP en cabecera y despertar al barbero (Aldair).
+- **#3:** revert de la #1 para dejar `main` como estaba (Aldair).
+- **#4:** clases `Cliente`, `ClienteNormal`, `ClienteImpaciente`, `ClienteVIP` y `Main` (Fernando). Se fusionó sin revisión y `main` dejó de compilar; Aldair lo corrigió después.
+- **#5:** PR que borraba código en vez de añadirlo (Sergio). Se cerró sin fusionar.
+- **#6:** `Registro.log()` con la marca de tiempo `[mm:ss.mmm]` (Sergio), revisada por Aldair.
+- **#7:** hilo del `Barbero` con el bucle de atención y el corte de 2000 ms (Sergio).
 - **#8:** `siguienteCliente()` (Aldair).
 - **#9:** `cerrar()` y contadores (Aldair). La revisión detectó tres fallos y se corrigieron en la misma PR.
-- **#10:** `esperarTurno()` (Aldair).
-- **#11:** mensaje de deserción con el formato del enunciado y cambio del `Main` para que se vea un VIP en cabecera (Aldair).
+- **#10:** `esperarTurno()` y mensaje de deserción con el formato del enunciado (Aldair).
+- **#11:** cambio del `Main` para que el cliente 4 sea VIP y se vea la cabecera (Aldair).
+- **#12:** esqueleto de `MEMORIA.md` con la bitácora de los días 1 a 5, y nuevo `README` (Aldair).
+- **#13:** apartados 6, 7 y 8 de la memoria (Sergio).
 
 ![Historial de PRs](docs/capturas/git_prs.png)
 
@@ -254,8 +346,6 @@ El flujo de una tarjeta es el siguiente: el autor la pasa a *En proceso* al empe
 
 ## 11. Bitácora
 
-> **Responsable de pasarla: Fernando. Cada uno revisa y completa sus textos.**
-
 ### Día 1 (25/11/2026)
 
 ![Inicio día 1](docs/capturas/dia1_inicio.png)
@@ -268,17 +358,17 @@ Hoy declaramos las tareas de cada uno, las repartimos y empezamos a trabajar en 
 
 ![Final día 1](docs/capturas/dia1_final.png)
 
-### Día 2
+### Día 2 (26/11/2026)
 
 ![Inicio día 2](docs/capturas/dia2_inicio.png)
 
-- **Aldair:** Avancé con la tarjeta 1 y subí una pull request para que se revisara. Después creé mi rama `Rama_Aldair` para trabajar independientemente de los demás.
-- **Sergio:** Hice la clase Barbero; como ayer terminé la clase Registro, las mandé en una pull request para que las revisaran. <!-- Sergio: completa la frase, en el documento estaba cortada -->
+- **Aldair:** Avancé con la tarjeta de `entrar()` y subí una pull request para que se revisara. Después creé mi rama `Rama_Aldair` para trabajar independientemente de los demás.
+- **Sergio:** Hice la clase Barbero; como el día anterior terminé la clase Registro, las mandé en una pull request para que las revisaran.
 - **Fernando:** Terminé las clases `Cliente` y `ClienteNormal` y las subí a GitHub en una rama nueva para mi parte del trabajo.
 
 ![Final día 2](docs/capturas/dia2_final.png)
 
-### Día 3
+### Día 3 (27/11/2026)
 
 ![Inicio día 3](docs/capturas/dia3_inicio.png)
 
@@ -286,7 +376,7 @@ Hoy declaramos las tareas de cada uno, las repartimos y empezamos a trabajar en 
 - **Sergio:** Revisé las ramas de Aldair y Fernando. La de Aldair estaba correcta y la subí a `main`; en la de Fernando no me fijé en que tenía un error y también la subí. Tuve que borrar mi rama porque surgió un error.
 - **Fernando:** Empecé las dos clases de cliente que faltaban, además del `Main`.
 
-<!-- FALTA: final del día 3 (texto y captura). Si no hay captura, usad el registro de actividad de Trello y decidlo aquí. -->
+Al final del día se había revertido la PR #1 y estaban fusionadas en `main` la PR #2 (`entrar()`) y la PR #4 (clases de cliente y `Main`).
 
 ![Final día 3](docs/capturas/dia3_final.png)
 
@@ -294,11 +384,11 @@ Hoy declaramos las tareas de cada uno, las repartimos y empezamos a trabajar en 
 
 ![Inicio día 4](docs/capturas/dia4_inicio.png)
 
-- **Aldair:** <!-- completar -->
-- **Sergio:** <!-- completar -->
+- **Aldair:** Terminé la tarjeta `entrar()` y empecé con la siguiente, `siguienteCliente()`, aunque ese día no llegué a terminarla.
 - **Fernando:** Terminé las dos clases de cliente que faltaban junto al `Main` y empecé a hacer pruebas para comprobar que todo funcionaba correctamente.
+- **Sergio:** Tuve que crear una rama nueva, bajar de nuevo todo lo de `main` y volver a hacer mis tarjetas desde el principio.
 
-<!-- FALTA: final del día 4 (texto y captura). -->
+Este día no se subieron cambios nuevos al repositorio.
 
 ![Final día 4](docs/capturas/dia4_final.png)
 
@@ -306,18 +396,33 @@ Hoy declaramos las tareas de cada uno, las repartimos y empezamos a trabajar en 
 
 ![Inicio día 5](docs/capturas/dia5_inicio.png)
 
-- **Aldair:** Corregí `Cliente` y `Main` porque `main` no compilaba. Terminé las tarjetas `siguienteCliente()` (PR #8) y `cerrar()` con contadores (PR #9), y apliqué los cambios que pidió Sergio en la revisión. Después hice `esperarTurno()` (PR #10), ajusté el mensaje de deserción al formato del enunciado y cambié el `Main` para que se vea un VIP en cabecera (PR #11).
-- **Sergio:** Creé mi nueva rama, terminé las clases `Registro` y `Barbero` y revisé y fusioné las PRs de mis compañeros.
+- **Aldair:** Corregí `Cliente` y `Main` porque `main` no compilaba. Terminé las tarjetas `siguienteCliente()` (PR #8) y `cerrar()` con contadores (PR #9), y apliqué los cambios que pidió Sergio en la revisión. Después hice `esperarTurno()`, ajusté el mensaje de deserción al formato del enunciado y cambié el `Main` para que se vea un VIP en cabecera.
+- **Sergio:** En mi nueva rama terminé las clases `Registro` y `Barbero`, y revisé y fusioné las PRs de mis compañeros.
 - **Fernando:** Seguí haciendo pruebas con el `Main` y las clases de cliente para comprobar que todo funciona.
 
 ![Final día 5](docs/capturas/dia5_final.png)
 
-### Día 6
+### Día 6 (03/12/2026)
 
 ![Inicio día 6](docs/capturas/dia6_inicio.png)
 
-- **Aldair:** <!-- completar -->
-- **Sergio:** <!-- completar -->
-- **Fernando:** <!-- completar -->
+- **Aldair:** Terminé todas mis tarjetas de código (PR #10, `esperarTurno()`, y PR #11, VIP en el `Main`). Después creé el esqueleto de la memoria y el nuevo README (PR #12) y escribí mis apartados 2 y 3.
+- **Sergio:** Revisé y fusioné las PRs #10, #11 y #12.
+- **Fernando:** Sin cambios en el repositorio este día.
+
 
 ![Final día 6](docs/capturas/dia6_final.png)
+
+### Día 7 (08/12/2026)
+
+![Inicio día 7](docs/capturas/dia7_inicio.png)
+
+Desde el 04/12 hasta hoy cada uno terminó sus apartados de la memoria:
+
+- **Aldair:** Escribí los apartados 4 y 5 de la memoria, completé la lista de pull requests del apartado 10 y pasé la bitácora del documento de Google a la memoria.
+- **Sergio:** Escribí los apartados 6, 7 y 8 de la memoria, con las pruebas de estrés (PR #13).
+- **Fernando:** Escribí los apartados 9 y 10 de la memoria y subí las capturas de Trello de la bitácora.
+
+Al final del día quedan terminados la memoria y el Javadoc.
+
+![Final día 7](docs/capturas/dia7_final.png)
